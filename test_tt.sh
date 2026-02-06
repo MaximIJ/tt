@@ -7,6 +7,10 @@
 
 set -e
 
+# Ensure tests use the local tt script, not any system-installed version
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+export PATH="$SCRIPT_DIR:$PATH"
+
 PASS=0
 FAIL=0
 CHANNEL_FILE="$HOME/.config/tt/channel"
@@ -73,6 +77,8 @@ assert_contains "-v shows version" "tt " "$out"
 out=$(tt --help)
 assert_contains "--help shows usage" "Usage:" "$out"
 assert_contains "--help lists channels" "telegram" "$out"
+assert_contains "--help lists setup command" "setup" "$out"
+assert_contains "--help lists install-cli command" "install-cli" "$out"
 
 out=$(tt -h)
 assert_contains "-h shows usage" "Usage:" "$out"
@@ -133,17 +139,26 @@ assert_exit "unknown command exits 1" 1 tt foobar
 # 12. notify without message
 assert_exit "notify without message exits 1" 1 tt notify
 
-# 13. notify with missing env vars (telegram)
+# 13. notify with missing credentials (telegram)
 echo ""
 echo "--- Notify preconditions ---"
 tt channel telegram > /dev/null
 out=$(TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" tt notify "test" 2>&1 || true)
-assert_contains "telegram notify requires env vars" "TELEGRAM_BOT_TOKEN" "$out"
+assert_contains "telegram notify requires credentials" "TELEGRAM_BOT_TOKEN" "$out"
+assert_contains "telegram error mentions Keychain or env" "Keychain or env" "$out"
 
-# 14. notify with missing env vars (slack)
+# 14. notify with missing credentials (slack)
 tt channel slack > /dev/null
 out=$(SLACK_WEBHOOK_URL="" tt notify "test" 2>&1 || true)
 assert_contains "slack notify requires SLACK_WEBHOOK_URL" "SLACK_WEBHOOK_URL" "$out"
+assert_contains "slack error mentions Keychain or env" "Keychain or env" "$out"
+
+# 15. install-cli outside .app bundle
+echo ""
+echo "--- install-cli ---"
+out=$(tt install-cli 2>&1 || true)
+assert_contains "install-cli rejects non-bundle" "must be run from inside TTBar.app" "$out"
+assert_exit "install-cli outside .app exits 1" 1 tt install-cli
 
 # ── Summary ──────────────────────────────────────────────────────────
 
